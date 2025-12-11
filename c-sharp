@@ -1,0 +1,111 @@
+1. Create the project
+
+In a terminal/PowerShell:
+
+dotnet new webapi -n SimpleTodoApi --use-minimal-apis
+cd SimpleTodoApi
+
+2. Replace Program.cs with a simple API
+
+Open Program.cs and replace everything with:
+
+using Microsoft.AspNetCore.Http.HttpResults;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Add services for OpenAPI/Swagger
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+var app = builder.Build();
+
+// Enable Swagger UI in development
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+// In-memory "database"
+var todos = new List<TodoItem>
+{
+    new(1, "Buy milk", false),
+    new(2, "Finish Web API example", false)
+};
+
+// GET /api/todos - list all todos
+app.MapGet("/api/todos", () =>
+    Results.Ok(todos));
+
+// GET /api/todos/{id} - get one todo
+app.MapGet("/api/todos/{id}", (int id) =>
+{
+    var todo = todos.FirstOrDefault(t => t.Id == id);
+    return todo is null ? Results.NotFound() : Results.Ok(todo);
+});
+
+// POST /api/todos - create a new todo
+app.MapPost("/api/todos", (TodoCreateRequest request) =>
+{
+    var nextId = todos.Any() ? todos.Max(t => t.Id) + 1 : 1;
+    var todo = new TodoItem(nextId, request.Title, false);
+    todos.Add(todo);
+    return Results.Created($"/api/todos/{todo.Id}", todo);
+});
+
+// PUT /api/todos/{id} - update an existing todo
+app.MapPut("/api/todos/{id}", (int id, TodoUpdateRequest request) =>
+{
+    var existing = todos.FirstOrDefault(t => t.Id == id);
+    if (existing is null)
+        return Results.NotFound();
+
+    existing.Title = request.Title;
+    existing.IsDone = request.IsDone;
+    return Results.Ok(existing);
+});
+
+// DELETE /api/todos/{id}
+app.MapDelete("/api/todos/{id}", (int id) =>
+{
+    var existing = todos.FirstOrDefault(t => t.Id == id);
+    if (existing is null)
+        return Results.NotFound();
+
+    todos.Remove(existing);
+    return Results.NoContent();
+});
+
+app.Run();
+
+// Simple DTOs / models
+record TodoItem(int Id, string Title, bool IsDone)
+{
+    public int Id { get; set; } = Id;
+    public string Title { get; set; } = Title;
+    public bool IsDone { get; set; } = IsDone;
+}
+
+record TodoCreateRequest(string Title);
+
+record TodoUpdateRequest(string Title, bool IsDone);
+
+
+3. Run the API
+
+From the project folder:
+
+dotnet run
+
+You’ll see something like:
+
+https://localhost:7243
+
+http://localhost:5205
+
+Open the HTTPS URL + /swagger in your browser, e.g.:
+
+https://localhost:7243/swagger
+
